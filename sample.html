@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <title>英文單字讀檔練習器</title>
+    <style>
+        body { font-family: "Microsoft JhengHei", sans-serif; background-color: #f4f9f4; text-align: center; padding: 20px; }
+        .container { background: white; border: 8px solid #81c784; border-radius: 30px; max-width: 650px; margin: 0 auto; padding: 30px; box-shadow: 0 10px 20px rgba(0,0,0,0.05); }
+        #fileInputSection { background: #e8f5e9; padding: 20px; border-radius: 15px; margin-bottom: 20px; border: 2px dashed #4caf50; }
+        .word-display { font-size: 55px; color: #2e7d32; margin: 25px; letter-spacing: 8px; min-height: 80px; font-weight: bold; }
+        input[type="text"] { font-size: 35px; width: 80%; text-align: center; border: 3px solid #ddd; border-radius: 15px; padding: 10px; }
+        .audio-btn { font-size: 22px; padding: 12px 25px; background: #fff176; border: none; border-radius: 50px; cursor: pointer; margin-bottom: 15px; box-shadow: 0 4px 0 #fbc02d; }
+        .audio-btn:active { transform: translateY(3px); box-shadow: none; }
+        #feedback { font-size: 28px; height: 40px; margin: 15px; font-weight: bold; }
+        .progress-bar { font-size: 18px; color: #666; margin-bottom: 5px; }
+        ruby { font-size: 24px; ruby-position: over; }
+        rt { font-size: 13px; color: #888; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="fileInputSection">
+        <h2><ruby>請<rt>ㄑㄧㄥˇ</rt></ruby><ruby>選<rt>ㄒㄩㄢˇ</rt></ruby><ruby>取<rt>ㄑㄩˇ</rt></ruby><ruby>單<rt>ㄉㄢ</rt></ruby><ruby>字<rt>ㄗˋ</rt></ruby><ruby>檔<rt>ㄉㄤˇ</rt></ruby></h2>
+        <input type="file" id="fileSelector" accept=".txt">
+        <p style="font-size: 14px; color: #666;">( <ruby>請<rt>ㄑㄧㄥˇ</rt></ruby><ruby>選<rt>ㄒㄩㄢˇ</rt></ruby><ruby>擇<rt>ㄗㄜˊ</rt></ruby> 12 <ruby>個<rt>ㄍㄜ˙</rt></ruby><ruby>單<rt>ㄉㄢ</rt></ruby><ruby>字<rt>ㄗˋ</rt></ruby><ruby>的<rt>ㄉㄜ˙</rt></ruby> txt <ruby>檔<rt>ㄉㄤˇ</rt></ruby> )</p>
+    </div>
+
+    <div id="gameArea" class="hidden">
+        <div class="progress-bar" id="progressText"></div>
+        <button class="audio-btn" onclick="speakCurrentWord()">
+            🔊 <ruby>聽<rt>ㄊㄧㄥ</rt></ruby><ruby>發<rt>ㄈㄚ</rt></ruby><ruby>音<rt>ㄧㄣ</rt></ruby> (Listen)
+        </button>
+        <div class="word-display" id="wordView"></div>
+        <input type="text" id="letterInput" autocomplete="off" placeholder="Type here...">
+        <div id="feedback"></div>
+    </div>
+</div>
+
+<script>
+    let wordList = [];
+    let currentIndex = 0;
+
+    const fileSelector = document.getElementById('fileSelector');
+    const fileInputSection = document.getElementById('fileInputSection');
+    const gameArea = document.getElementById('gameArea');
+    const wordView = document.getElementById('wordView');
+    const letterInput = document.getElementById('letterInput');
+    const feedback = document.getElementById('feedback');
+    const progressText = document.getElementById('progressText');
+
+    // 監聽檔案選取
+    fileSelector.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const content = e.target.result;
+            // 處理檔案內容：去除空白行並轉為陣列
+            wordList = content.split(/\r?\n/).map(w => w.trim()).filter(w => w.length > 0);
+            
+            if (wordList.length > 0) {
+                fileInputSection.classList.add('hidden');
+                gameArea.classList.remove('hidden');
+                currentIndex = 0;
+                initRound();
+            } else {
+                alert("檔案裡面沒有單字喔！");
+            }
+        };
+        reader.readAsText(file);
+    });
+
+    function initRound() {
+        if (currentIndex >= wordList.length) {
+            showVictory();
+            return;
+        }
+
+        const currentWord = wordList[currentIndex];
+        progressText.innerText = `Progress: ${currentIndex + 1} / ${wordList.length}`;
+        wordView.innerText = currentWord.split('').map(() => "_").join(" ");
+        letterInput.value = "";
+        letterInput.focus();
+        feedback.innerText = "";
+        
+        speakCurrentWord();
+    }
+
+    function speakCurrentWord() {
+        const msg = new SpeechSynthesisUtterance();
+        msg.text = wordList[currentIndex];
+        msg.lang = 'en-US';
+        msg.rate = 0.7; // 慢速發音
+        window.speechSynthesis.speak(msg);
+    }
+
+    letterInput.addEventListener('input', (e) => {
+        const userInput = e.target.value.toLowerCase().trim();
+        const targetWord = wordList[currentIndex].toLowerCase();
+
+        // 檢查拼字
+        let display = "";
+        for(let i=0; i < targetWord.length; i++) {
+            if (userInput[i] === targetWord[i]) {
+                display += userInput[i];
+            } else {
+                display += "_";
+            }
+            display += " ";
+        }
+        wordView.innerText = display;
+
+        if (userInput === targetWord) {
+            feedback.innerHTML = "🌟 Excellent!";
+            feedback.style.color = "#2e7d32";
+            letterInput.disabled = true;
+            setTimeout(() => {
+                currentIndex++;
+                letterInput.disabled = false;
+                initRound();
+            }, 800);
+        } else if (userInput.length >= targetWord.length) {
+            feedback.innerText = "❌ Try again!";
+            feedback.style.color = "#d32f2f";
+        }
+    });
+
+    function showVictory() {
+        gameArea.innerHTML = `
+            <h1 style="color:#2e7d32;">🏆 
+                <ruby>完<rt>ㄨㄢˊ</rt></ruby><ruby>成<rt>ㄔㄥˊ</rt></ruby><ruby>了<rt>ㄌㄜ˙</rt></ruby>！
+            </h1>
+            <p style="font-size:24px;">你太厲害了！</p>
+            <button class="audio-btn" onclick="location.reload()">再玩一次</button>
+        `;
+    }
+</script>
+
+</body>
+</html>
+
+
